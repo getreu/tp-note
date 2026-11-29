@@ -32,6 +32,11 @@
 //! 6. **Documents are compared line by line, not byte for byte.** The binary
 //!    writes `\r\n` on Windows and `\n` elsewhere, while the reference files in
 //!    `fixtures/` hold `\n`. Cf. `line_diff` below.
+//! 7. **The user's language is pinned through `TPNOTE_LANG`.** `LANG` is read
+//!    on Unix only; on Windows the binary asks the OS directly, with
+//!    `GetUserDefaultLocaleName()`, so setting `LANG` there isolates nothing
+//!    and the machine's own locale decides what a note records. Cf.
+//!    `Settings::update_lang` in `tpnote_lib::settings`.
 //!
 //! Tests are free to run in parallel: each owns a `TempDir`, and the generated
 //! configuration file is built once per process and then only read.
@@ -218,7 +223,10 @@ impl Tp {
             config: None,
             env: Vec::new(),
         };
-        tp = tp.env("LANG", "en_US.UTF-8").env("LOGNAME", "myuser");
+        // Hazard 7: `TPNOTE_LANG` rather than the shell suite's `LANG`.
+        // `LOGNAME` needs no such care: it is consulted ahead of `USERNAME`
+        // on every platform.
+        tp = tp.env("TPNOTE_LANG", "en-US").env("LOGNAME", "myuser");
         if scheme == Scheme::Zettel {
             // `run-tests2` exports this for its whole run.
             tp = tp.env("TPNOTE_SCHEME", "zettel");

@@ -37,12 +37,12 @@ fn a_piped_markdown_link_titles_the_note() {
         );
 }
 
-/// Port of test 005. `LANG` says Finnish, but detection is offered only
+/// Port of test 005. `TPNOTE_LANG` says Finnish, but detection is offered only
 /// `en-US`, so that is what the note records.
 #[test]
 fn language_detection_picks_the_only_candidate() {
     let tp = Tp::new(Scheme::Default)
-        .env("LANG", "fi_FI.UTF-8")
+        .env("TPNOTE_LANG", "fi-FI")
         .env("TPNOTE_LANG_DETECTION", "en-US");
 
     tp.run_stdin(["--batch", "."], "Good morning\n")
@@ -88,7 +88,7 @@ fn a_streamed_header_decides_the_filename_and_is_kept_whole() {
 fn piped_html_is_converted_to_markup() {
     let tp = Tp::new(Scheme::Default)
         .empty_file("03b-test.md")
-        .env("LANG", "fi_FI.UTF-8")
+        .env("TPNOTE_LANG", "fi-FI")
         .env("TPNOTE_LANG_DETECTION", "en-US");
 
     tp.run_stdin(["--batch", "."], "<html><h1>Good news</h1></html>\n")
@@ -101,7 +101,7 @@ fn piped_html_is_converted_to_markup() {
 #[test]
 fn language_detection_records_the_candidates_it_weighed() {
     let tp = Tp::new(Scheme::Default)
-        .env("LANG", "fi_FI.UTF-8")
+        .env("TPNOTE_LANG", "fi-FI")
         .env("TPNOTE_LANG_DETECTION", "en-US,de-DE,fr");
 
     tp.run_stdin(["--batch", "."], MULTILINGUAL)
@@ -129,7 +129,7 @@ fn zettel_a_piped_markdown_link_titles_the_note() {
 fn zettel_language_detection_picks_the_only_candidate() {
     let tp = Tp::new(Scheme::Zettel)
         .empty_file("03b--test.md")
-        .env("LANG", "fi_FI.UTF-8")
+        .env("TPNOTE_LANG", "fi-FI")
         .env("TPNOTE_LANG_DETECTION", "en-US");
 
     tp.run_stdin(["--batch", "."], "Good morning\n")
@@ -169,7 +169,7 @@ fn zettel_a_streamed_header_decides_the_filename_and_is_kept_whole() {
 fn zettel_piped_html_is_converted_to_markup() {
     let tp = Tp::new(Scheme::Zettel)
         .empty_file("03b--test.md")
-        .env("LANG", "fi_FI.UTF-8")
+        .env("TPNOTE_LANG", "fi-FI")
         .env("TPNOTE_LANG_DETECTION", "en-US");
 
     tp.run_stdin(["--batch", "."], "<html><h1>Good news</h1></html>\n")
@@ -186,7 +186,7 @@ fn zettel_piped_html_is_converted_to_markup() {
 #[test]
 fn zettel_language_detection_records_the_candidates_it_weighed() {
     let tp = Tp::new(Scheme::Zettel)
-        .env("LANG", "fi_FI.UTF-8")
+        .env("TPNOTE_LANG", "fi-FI")
         .env("TPNOTE_LANG_DETECTION", "en-US,de-DE,fr");
 
     tp.run_stdin(["--batch", "."], MULTILINGUAL)
