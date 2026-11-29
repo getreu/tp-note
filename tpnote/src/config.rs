@@ -213,7 +213,12 @@ pub struct AppArgs {
 /// policy decides whether to enforce at all.
 /// Deserialized from a PascalCase TOML string (`"Off"`/`"Enforce"`),
 /// mirroring `LocalLinkKind`.
-#[cfg(feature = "same-user-policy")]
+///
+/// Declared whether or not the `same-user-policy` feature is compiled in.
+/// `config_default.toml` is one file serving every feature combination and
+/// names this key unconditionally, and `Viewer` denies unknown fields, so a
+/// build without the feature has to be able to parse it. Such a build then
+/// ignores the setting: the check it governs is what the feature gates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum SameUserPolicy {
     /// No user check — serve any local process (previous behaviour).
@@ -250,7 +255,8 @@ pub struct Viewer {
     pub served_mime_types: Vec<(String, String)>,
     pub displayed_tpnote_count_max: usize,
     pub session_binding_cookie: bool,
-    #[cfg(feature = "same-user-policy")]
+    /// Read only where the `same-user-policy` feature is compiled in, parsed
+    /// everywhere; cf. `SameUserPolicy`.
     pub same_user_policy: SameUserPolicy,
 }
 
@@ -894,7 +900,6 @@ mod tests {
 
     use super::Cfg;
     use super::ProjectPaths;
-    #[cfg(feature = "same-user-policy")]
     use super::SameUserPolicy;
     use std::collections::HashSet;
     use std::env::temp_dir;
@@ -1009,7 +1014,8 @@ mod tests {
 
         //
         // Prepare test: `same_user_policy` defaults to `Enforce` and parses.
-        #[cfg(feature = "same-user-policy")]
+        // Not gated on the feature: parsing the key is what every build must
+        // do, the shipped defaults naming it unconditionally.
         {
             let userconfig = tmp.write("same-user-default.toml", "");
             let (cfg, _warnings) = Cfg::from_files(&[userconfig], &[]).unwrap();
