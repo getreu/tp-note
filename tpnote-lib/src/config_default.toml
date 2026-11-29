@@ -198,7 +198,11 @@ fm_var.assertions = [
 ###    The `get_lang` filter is disabled. No language guessing occurs.
 ### * Monolingual:
 ###   The algorithm of the `get_lang` filter assumes, that the input is
-###   monolingual. Only one language is searched and reported.
+###   monolingual. Lingua accepts more than one candidate here, exactly as in
+###   `Multilingual`, and chooses among them; what differs is that it reports
+###   only one language. A list of one candidate is therefore valid with this
+###   mode, and `relative_distance_min` below decides how far ahead that one
+###   language has to be before it is reported at all.
 ### * Multilingual:
 ###   The algorithm of the `get_lang` filter assumes, that the input is
 ###   multilingual. If present in the input, more than one language can be
