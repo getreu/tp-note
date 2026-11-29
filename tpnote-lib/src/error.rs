@@ -169,18 +169,23 @@ pub enum LibCfgError {
         all_langs: String,
     },
 
-    /// Remedy: add one more ISO 639-1 code in the configuration variable
+    /// Raised for `mode = "Multilingual"` with one language to choose from,
+    /// which cannot report more than that one and so cannot do what the mode
+    /// asks. Remedy: add one more ISO 639-1 code in the configuration variable
     /// `tmpl.filter.get_lang.language_candidates` (or in
-    /// `TPNOTE_LANG_DETECTION`) and make sure that the code is supported, by
-    /// checking `tpnote -V`.
+    /// `TPNOTE_LANG_DETECTION`), making sure the code is supported by checking
+    /// `tpnote -V`; or switch the mode to `"Monolingual"`, for which one
+    /// language is a coherent request.
     #[error(
         "Not enough languages to choose from.\n\
-         The list of ISO 639-1 language subtags\n\
-         currently contains only one item: `{language_code}`.\n\
-         Add one more language to the configuration \n\
+         The mode `Multilingual` reports more than one\n\
+         language, but the list of ISO 639-1 language\n\
+         subtags contains only one item: `{language_code}`.\n\
+         Add one more language to the configuration\n\
          file variable `tmpl.filter.get_lang` or to the\n\
-         environment variable `TPNOTE_LANG_DETECTION`\n\
-         to prevent this error from occurring."
+         environment variable `TPNOTE_LANG_DETECTION`,\n\
+         or set `tmpl.filter.get_lang.mode` to\n\
+         `Monolingual`, which one language satisfies."
     )]
     NotEnoughLanguageCodes { language_code: String },
 

@@ -335,6 +335,8 @@ impl LibCfg {
     ///   `sanitize_filename_reader_friendly::TRIM_LINE_CHARS`.
     /// * All characters of `sort_tag.separator` must be in `sort_tag.extra_chars`.
     /// * `sort_tag.separator` must start with NOT `FILENAME_DOTFILE_MARKER`.
+    /// * `filter.get_lang.language_candidates` must hold more than one
+    ///   language when `filter.get_lang.mode` is `Multilingual`.
     pub fn assert_validity(&self) -> Result<(), LibCfgError> {
         for scheme in &self.scheme {
             // Check for obvious configuration errors.
@@ -446,6 +448,26 @@ impl LibCfg {
 
             if let Mode::Error(e) = &scheme.tmpl.filter.get_lang.mode {
                 return Err(e.clone());
+            }
+
+            // Assert that `filter.get_lang.mode = "Multilingual"` has more than
+            // one language to choose from. It reports several languages and
+            // cannot do that from a list of one, so the two together are not a
+            // coherent request. `"Monolingual"` with one language is.
+            //
+            // Judged here, on what the configuration says, and not later on the
+            // list `Settings` holds: that one has the user's own language
+            // appended to it, and whether a configuration is valid cannot
+            // depend on the machine reading it. `TPNOTE_LANG_DETECTION`
+            // overrides the list and is not part of the configuration, so it is
+            // not judged at all.
+            if scheme.tmpl.filter.get_lang.language_candidates.len() == 1
+                && matches!(scheme.tmpl.filter.get_lang.mode, Mode::Multilingual)
+            {
+                return Err(LibCfgError::NotEnoughLanguageCodes {
+                    language_code: scheme.tmpl.filter.get_lang.language_candidates[0]
+                        .to_string(),
+                });
             }
 
             // Assert that `filter.get_lang.relative_distance_min` is
@@ -909,6 +931,38 @@ words_total_percentage_min = 1
 "#;
         let err = toml::from_str::<GetLang>(toml).unwrap_err();
         assert!(err.to_string().contains("xx"));
+    }
+
+    /// `Multilingual` cannot report several languages out of a list of one,
+    /// so the two together are rejected when the configuration is read.
+    /// `Monolingual` with one language is a coherent request and passes.
+    #[test]
+    fn test_multilingual_needs_more_than_one_language() {
+        use super::{IsoCode639_1, LibCfg, Mode};
+        use crate::error::LibCfgError;
+
+        let mut cfg = LibCfg::default();
+        let get_lang = &mut cfg.scheme[0].tmpl.filter.get_lang;
+        get_lang.mode = Mode::Multilingual;
+        get_lang.language_candidates = vec![IsoCode639_1::EN];
+
+        assert!(matches!(
+            cfg.assert_validity(),
+            Err(LibCfgError::NotEnoughLanguageCodes { .. })
+        ));
+
+        cfg.scheme[0].tmpl.filter.get_lang.mode = Mode::Monolingual;
+        assert!(cfg.assert_validity().is_ok());
+
+        // Two languages satisfy `Multilingual`.
+        let get_lang = &mut cfg.scheme[0].tmpl.filter.get_lang;
+        get_lang.mode = Mode::Multilingual;
+        get_lang.language_candidates = vec![IsoCode639_1::EN, IsoCode639_1::DE];
+        assert!(cfg.assert_validity().is_ok());
+
+        // So does the empty list, which means every language there is.
+        cfg.scheme[0].tmpl.filter.get_lang.language_candidates = vec![];
+        assert!(cfg.assert_validity().is_ok());
     }
 
     #[test]

@@ -322,7 +322,12 @@ impl Settings {
     /// `SETTINGS.get_lang_filter`. Then append the user's
     /// default language subtag to
     /// `SETTINGS.get_lang_filter.language_candidates`.
-    /// Errors are stored in the `SETTINGS.filter.get_lang.mode` `Mode::Error(e)` variant.
+    ///
+    /// The resulting list is not judged here. A list of one is rejected for
+    /// `Mode::Multilingual` by `LibCfg::assert_validity`, on what the
+    /// configuration lists rather than on what this function leaves behind:
+    /// the subtag appended below comes from the machine, and a configuration
+    /// is valid or not on its own terms.
     #[cfg(feature = "lang-detection")]
     fn update_get_lang_filter(&mut self) {
         use crate::config::Mode;
@@ -356,13 +361,6 @@ impl Settings {
                     && !iso_codes.contains(&iso_code) {
                         iso_codes.push(iso_code);
                     }
-
-        // Check if there are at least 2 languages in the list.
-        if iso_codes.len() <= 1 {
-            self.get_lang_filter.mode = Mode::Error(LibCfgError::NotEnoughLanguageCodes {
-                language_code: iso_codes[0].to_string(),
-            })
-        }
     }
 
     #[cfg(not(feature = "lang-detection"))]
@@ -494,12 +492,6 @@ impl Settings {
                     } else {
                         match iso_codes.len() {
                             0 => self.get_lang_filter.mode = Mode::Disabled,
-                            1 => {
-                                self.get_lang_filter.mode =
-                                    Mode::Error(LibCfgError::NotEnoughLanguageCodes {
-                                        language_code: iso_codes[0].to_string(),
-                                    })
-                            }
                             _ => {
                                 self.get_lang_filter.language_candidates = iso_codes;
                                 if matches!(self.get_lang_filter.mode, Mode::Disabled) {
@@ -857,5 +849,34 @@ mod tests {
 
         assert!(matches!(settings.get_lang_filter.mode, Mode::Disabled));
         assert!(settings.map_lang_filter_btmap.is_none());
+        //
+        // Test a list of one. The environment variable is not configuration and
+        // is not judged here: whether one language suits the mode is decided by
+        // `LibCfg::assert_validity` over what the configuration file lists. So
+        // the filter stays enabled with that one candidate, and no
+        // `Mode::Error` is stored.
+        //
+        // `lang` is empty so that nothing is appended and the list observed
+        // here stays at one. A locale Lingua does not know, `lb-LU` say, has
+        // the same effect.
+        let mut settings = Settings {
+            lang: String::new(),
+            ..Default::default()
+        };
+        unsafe {
+            env::set_var(ENV_VAR_TPNOTE_LANG_DETECTION, "de-DE");
+        }
+        settings.update_env_lang_detection();
+
+        assert!(matches!(settings.get_lang_filter.mode, Mode::Multilingual));
+        assert_eq!(
+            settings
+                .get_lang_filter
+                .language_candidates
+                .iter()
+                .map(|l| l.to_string())
+                .collect::<Vec<_>>(),
+            vec!["de"]
+        );
     }
 }
