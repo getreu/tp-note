@@ -192,12 +192,19 @@ pub(crate) fn get_lang(input: &str) -> Result<Vec<String>, LibCfgError> {
                 .collect::<Vec<String>>()
         }
 
+        // One language per snippet, and the snippets are what is left of the
+        // input once the URLs are cut out of it. Two of them in the same
+        // language would otherwise report that language twice, which is how a
+        // note holding a URL used to grow a `languages:` list of repetitions.
+        // `unique()` keeps the first occurrence of each, so the leading entry --
+        // the one the templates take as `lang` -- does not move.
         Mode::Monolingual => detector
             .detect_languages_in_parallel_of(texts)
             .into_iter()
             .flatten()
             .map(|l| l.iso_code_639_1().to_string())
             .inspect(|l| log::debug!("Language: '{}' in input detected.", l))
+            .unique()
             .collect(),
 
         Mode::Disabled => unreachable!(), // See early return above.
@@ -340,6 +347,21 @@ mod tests {
         let output = get_lang(input).unwrap();
         assert_eq!(output.len(), 1);
         assert_eq!("de", output[0]);
+
+        // A URL splits the input into snippets, each detected on its own. The
+        // same language on both sides of one is reported once, not twice.
+        let input = "Good morning everyone. \
+        https://example.com/x \
+        Good afternoon everybody, see you later.";
+        let output = get_lang(input).unwrap();
+        assert_eq!(output, ["en"]);
+
+        // Two languages across the snippets stay two, in the order met.
+        let input = "Good morning everyone, how are you today? \
+        https://example.com/x \
+        Das Treffen ist um zwölf Uhr mittags im Büro.";
+        let output = get_lang(input).unwrap();
+        assert_eq!(output, ["en", "de"]);
 
         // Release the lock.
         drop(_settings);
