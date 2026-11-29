@@ -29,6 +29,9 @@
 //!    macOS a temporary directory lives under `/var/folders/...`, a symlink to
 //!    `/private/var/folders/...`. Comparing un-canonicalized paths would fail
 //!    there and nowhere else.
+//! 6. **Documents are compared line by line, not byte for byte.** The binary
+//!    writes `\r\n` on Windows and `\n` elsewhere, while the reference files in
+//!    `fixtures/` hold `\n`. Cf. `line_diff` below.
 //!
 //! Tests are free to run in parallel: each owns a `TempDir`, and the generated
 //! configuration file is built once per process and then only read.
@@ -444,12 +447,12 @@ impl<'a> Outcome<'a> {
                 self.report()
             )
         });
-        if actual != expected {
+        if let Some(difference) = line_diff(expected, &actual) {
             panic!(
                 "{} does not match the reference{}\n{}",
                 name,
                 self.report(),
-                line_diff(expected, &actual)
+                difference
             );
         }
         self
@@ -473,13 +476,13 @@ impl<'a> Outcome<'a> {
             .filter(|l| !l.contains(drop))
             .map(|l| format!("{l}\n"))
             .collect();
-        if filtered != expected {
+        if let Some(difference) = line_diff(expected, &filtered) {
             panic!(
                 "{} does not match the reference once {:?} lines are dropped{}\n{}",
                 name,
                 drop,
                 self.report(),
-                line_diff(expected, &filtered)
+                difference
             );
         }
         self
@@ -565,11 +568,11 @@ impl<'a> Outcome<'a> {
             .take_while(|l| !l.starts_with("Additional technical details:"))
             .map(|l| format!("{l}\n"))
             .collect();
-        if trimmed != expected {
+        if let Some(difference) = line_diff(expected, &trimmed) {
             panic!(
                 "standard error does not match the reference{}\n{}",
                 self.report(),
-                line_diff(expected, &trimmed)
+                difference
             );
         }
         self
@@ -600,40 +603,55 @@ fn indent(s: &str) -> String {
         .join("\n")
 }
 
-/// First differing line, with a little context. Enough to see what moved
-/// without printing two ten-kilobyte documents side by side.
-fn line_diff(expected: &str, actual: &str) -> String {
-    let expected: Vec<&str> = expected.lines().collect();
-    let actual: Vec<&str> = actual.lines().collect();
-    let mut out = String::new();
-    let first = (0..expected.len().max(actual.len())).find(|&i| expected.get(i) != actual.get(i));
-    match first {
-        None => out.push_str("  (identical line by line; the difference is in the trailing bytes)"),
-        Some(i) => {
-            let _ = write!(
-                out,
-                "  first difference at line {} of {} expected / {} actual",
-                i + 1,
-                expected.len(),
-                actual.len()
-            );
-            let from = i.saturating_sub(2);
-            for (offset, line) in expected[from..i].iter().enumerate() {
-                let _ = write!(out, "\n     context {:>4}: {}", from + offset + 1, line);
+/// Compares two documents line by line, and reports the first line they
+/// disagree on with a little context. `None` when they agree.
+///
+/// Line by line rather than byte for byte over the whole text, for two reasons.
+/// The first is hazard 6: `str::lines()` yields the same lines whether a
+/// document separates them with `\n` or with `\r\n`, so the comparison holds on
+/// Windows, where the binary writes `\r\n` -- cf. `Content::save_as` in
+/// `tpnote_lib::content`, which does so deliberately -- against reference files
+/// checked in with `\n`. The second is diagnosis: a mismatch names the line and
+/// prints that line alone, instead of two ten-kilobyte documents side by side.
+///
+/// What this deliberately stops seeing is the bytes between the lines: a stray
+/// `\r`, and whether the last line ends in a newline at all. Both belong to
+/// `save_as`, which always terminates the last line and picks the separator per
+/// platform, and both are asserted there.
+fn line_diff(expected: &str, actual: &str) -> Option<String> {
+    let mut expected_lines = expected.lines();
+    let mut actual_lines = actual.lines();
+    // The two numbered lines ahead of the difference, no more: enough to place it.
+    let mut context: Vec<(usize, &str)> = Vec::with_capacity(2);
+
+    let mut i = 0usize;
+    loop {
+        i += 1;
+        let (expected_line, actual_line) = (expected_lines.next(), actual_lines.next());
+        match (expected_line, actual_line) {
+            // Both documents ended, having agreed on every line.
+            (None, None) => return None,
+            (Some(e), Some(a)) if e == a => {
+                if context.len() == 2 {
+                    context.remove(0);
+                }
+                context.push((i, e));
             }
-            let _ = write!(
-                out,
-                "\n    expected {:>4}: {}",
-                i + 1,
-                expected.get(i).unwrap_or(&"(end of file)")
-            );
-            let _ = write!(
-                out,
-                "\n      actual {:>4}: {}",
-                i + 1,
-                actual.get(i).unwrap_or(&"(end of file)")
-            );
+            _ => {
+                let context_lines: String = context
+                    .iter()
+                    .map(|(n, line)| format!("\n     context {n:>4}: {line}"))
+                    .collect();
+                return Some(format!(
+                    "  first difference at line {i} of {} expected / {} actual{context_lines}\
+                     \n    expected {i:>4}: {}\
+                     \n      actual {i:>4}: {}",
+                    expected.lines().count(),
+                    actual.lines().count(),
+                    expected_line.unwrap_or("(end of file)"),
+                    actual_line.unwrap_or("(end of file)"),
+                ));
+            }
         }
     }
-    out
 }
