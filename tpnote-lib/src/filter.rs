@@ -1082,13 +1082,19 @@ fn get_lang_filter(
     Ok(Value::from(l))
 }
 
+/// Without the `lang-detection` feature no language is ever identified, which
+/// is the empty array -- the same answer the detecting implementation gives
+/// when it identifies nothing, and the type every template downstream is
+/// written against. An empty string here instead would make `get_lang`'s
+/// output type depend on a compile feature, and the shipped templates then
+/// fail to render at all in such a build.
 #[cfg(not(feature = "lang-detection"))]
 fn get_lang_filter(
     _value: &Value,
     _kwargs: Kwargs,
     _state: &State,
 ) -> TeraResult<Value> {
-    Ok(Value::from(""))
+    Ok(Value::from(Vec::<String>::new()))
 }
 
 /// A mapper that is usually used to convert ISO 639 codes to IETF language tags
@@ -1103,30 +1109,43 @@ fn get_lang_filter(
 /// with the corresponding value. If the input does not correspond to a key in
 /// `tmpl.filter.map_lang`, it is passed through as such.
 /// In case the optional parameter `default` (type `Value::String`) is given,
-/// e.g. `map_lang(default="abc")`, then an empty input array is mapped to
+/// e.g. `map_lang(default="abc")`, then an empty input is mapped to
 /// `Value::Array(Vec::from("abc"))`.
+///
+/// Every shape of emptiness is one case: `None`, an undefined variable, the
+/// empty string, and an array that is empty or holds only empty strings. They
+/// all mean the same thing -- no language to map -- and all take `default`
+/// when one is given, or are forwarded unchanged when none is. Between them
+/// they cover every output `get_lang` can produce in any feature combination,
+/// the empty string being what it returns without `lang-detection`, and
+/// `None` what `first` yields over an empty array.
 fn map_lang_filter(
     value: &Value,
     kwargs: Kwargs,
     _state: &State,
 ) -> TeraResult<Value> {
-    // Type check.
+    // Empty, in every shape, see above.
+    let is_empty = value.is_none()
+        || value.is_undefined()
+        || value.as_str().is_some_and(|s| s.is_empty())
+        || value.as_array().is_some_and(|a| {
+            a.is_empty() || a.iter().all(|v| v.as_str().is_some_and(|s| s.is_empty()))
+        });
+
+    if is_empty {
+        return Ok(kwargs
+            .get::<Value>("default")?
+            .map(|v| Value::from(vec![v]))
+            .unwrap_or_else(|| value.clone()));
+    }
+
+    // Type check. Only a non-empty input gets here, and `get_lang` never
+    // returns a non-empty string, so one remains a template error.
     if !value
         .as_array()
         .is_some_and(|a| a.iter().all(|s| s.is_string()))
     {
         return Err(tera::Error::message("input must be an array of strings"));
-    }
-
-    // In `input` is empty return default.
-    if value
-        .as_array()
-        .is_some_and(|a| a.is_empty() || a.iter().all(|v| v.as_str().is_some_and(|s| s.is_empty())))
-    {
-        return Ok(kwargs
-            .get::<Value>("default")?
-            .map(|v| Value::from(vec![v]))
-            .unwrap_or_else(|| value.clone()));
     }
 
     // Set up converter.
@@ -2434,11 +2453,25 @@ Some more text."#;
         let output = map_lang_filter(&input, Kwargs::default(), &st).unwrap();
         assert_eq!(Value::from_serializable(&json!(["de-DE", "fr"])), output);
 
-        // None input is rejected by the type check.
+        // `None` counts as empty, like every other empty shape: it takes the
+        // `default` when there is one, and is forwarded when there is not.
         let input = Value::none();
-        let result =
-            map_lang_filter(&input, Kwargs::from([("default", Value::from("test"))]), &st);
-        assert!(result.is_err());
+        let output =
+            map_lang_filter(&input, Kwargs::from([("default", Value::from("test"))]), &st)
+                .unwrap();
+        assert_eq!(Value::from_serializable(&json!(["test"])), output);
+
+        let input = Value::none();
+        let output = map_lang_filter(&input, Kwargs::default(), &st).unwrap();
+        assert!(output.is_none());
+
+        // The empty string is what `get_lang` returns when the crate is built
+        // without the `lang-detection` feature.
+        let input = Value::from("");
+        let output =
+            map_lang_filter(&input, Kwargs::from([("default", Value::from("test"))]), &st)
+                .unwrap();
+        assert_eq!(Value::from_serializable(&json!(["test"])), output);
 
         let input = Value::from_serializable(&json!([""]));
         let output = map_lang_filter(
