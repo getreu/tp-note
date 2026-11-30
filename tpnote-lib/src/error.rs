@@ -176,16 +176,22 @@ pub enum LibCfgError {
     /// supported by checking `tpnote -V`; or switch the mode to `"Monolingual"`,
     /// for which one language is a coherent request.
     #[error(
-        "Not enough languages to choose from.\n\
-         The mode `Multilingual` reports more than one\n\
-         language, but the list of ISO 639-1 language\n\
-         subtags contains only one item: `{language_code}`.\n\
-         Add one more language to the configuration\n\
-         file variable `tmpl.filter.get_lang`, or set\n\
-         `tmpl.filter.get_lang.mode` to `Monolingual`,\n\
-         which one language satisfies."
+        "Configuration file error in [base_scheme] or in section:\n\
+        \t[[scheme]]\n\
+        \tname = \"{scheme_name}\"\n\
+        \t[scheme.tmpl]\n\
+        \tfilter.get_lang.mode=\"Multilingual\"\n\
+        reports more than one language, but\n\
+        `filter.get_lang.language_candidates` holds only one\n\
+        ISO 639-1 subtag: `{language_code}`.\n\
+        Add one more language, or set\n\
+        `filter.get_lang.mode=\"Monolingual\"`, which one\n\
+        language satisfies."
     )]
-    NotEnoughLanguageCodes { language_code: String },
+    NotEnoughLanguageCodes {
+        scheme_name: String,
+        language_code: String,
+    },
 
     /// Remedy: correct the variable by choosing one the available themes.
     #[error(

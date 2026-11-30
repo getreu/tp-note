@@ -465,6 +465,7 @@ impl LibCfg {
                 && matches!(scheme.tmpl.filter.get_lang.mode, Mode::Multilingual)
             {
                 return Err(LibCfgError::NotEnoughLanguageCodes {
+                    scheme_name: scheme.name.to_string(),
                     language_code: scheme.tmpl.filter.get_lang.language_candidates[0].to_string(),
                 });
             }
@@ -945,10 +946,17 @@ words_total_percentage_min = 1
         get_lang.mode = Mode::Multilingual;
         get_lang.language_candidates = vec![IsoCode639_1::EN];
 
-        assert!(matches!(
-            cfg.assert_validity(),
-            Err(LibCfgError::NotEnoughLanguageCodes { .. })
-        ));
+        // The error names the scheme holding the mistake, there being more
+        // than one scheme to look through.
+        let Err(LibCfgError::NotEnoughLanguageCodes {
+            scheme_name,
+            language_code,
+        }) = cfg.assert_validity()
+        else {
+            panic!("`Multilingual` with one language was not rejected");
+        };
+        assert_eq!(scheme_name, cfg.scheme[0].name);
+        assert_eq!(language_code, "en");
 
         cfg.scheme[0].tmpl.filter.get_lang.mode = Mode::Monolingual;
         assert!(cfg.assert_validity().is_ok());
