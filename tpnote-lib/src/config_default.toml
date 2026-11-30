@@ -215,9 +215,12 @@ filter.get_lang.mode = "Multilingual"
 ### A list of language tags, defining languages the `get_lang` filter tries
 ### to identify in its input. The user's default language subtag, as reported
 ### from the operating system, is automatically added to the present list.
-### It is not added when the external language guessing library Lingua does
-### not support that language - Luxembourgish, say, for which it has no model
-### at all - so such a user is left with exactly the languages listed here.
+### It is not added when the model for that language is not compiled into
+### this build - `tpnote -V` lists the ones that are - so such a user is left
+### with exactly the languages listed here. Two reasons keep a model out: the
+### external language guessing library Lingua has none at all, Luxembourgish
+### being an example, or it has one this build does not enable, which is the
+### case for most of the languages Lingua ships.
 ### Set `arg_default.force_lang` (or pass `--force-lang`) to label notes in a
 ### language Lingua cannot be asked about.
 ### A list of one language is valid for `mode = "Monolingual"` only, and is
