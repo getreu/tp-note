@@ -27,9 +27,9 @@ use crate::markup_language::InputConverter;
 use crate::markup_language::MarkupLanguage;
 use parking_lot::RecursiveRwLock;
 use sanitize_filename_reader_friendly::TRIM_LINE_CHARS;
-use serde::{Deserialize, Serialize};
 #[cfg(feature = "lang-detection")]
 use serde::Deserializer;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fmt::Write;
 use std::str::FromStr;
@@ -465,8 +465,7 @@ impl LibCfg {
                 && matches!(scheme.tmpl.filter.get_lang.mode, Mode::Multilingual)
             {
                 return Err(LibCfgError::NotEnoughLanguageCodes {
-                    language_code: scheme.tmpl.filter.get_lang.language_candidates[0]
-                        .to_string(),
+                    language_code: scheme.tmpl.filter.get_lang.language_candidates[0].to_string(),
                 });
             }
 

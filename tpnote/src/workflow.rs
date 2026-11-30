@@ -51,11 +51,12 @@ pub fn run_workflow(mut path: PathBuf) -> Result<PathBuf, WorkflowError> {
     let html_clipboard = || &SYSTEM_CLIPBOARD.html;
     let txt_clipboard = || &SYSTEM_CLIPBOARD.txt;
     let stdin = || &*STDIN;
-    let mut workflow_builder = WorkflowBuilder::new(&path, ROOT_PATH.clone()).upgrade::<ContentString, _>(
-        &CFG.arg_default.scheme,
-        vec![&html_clipboard, &txt_clipboard, &stdin],
-        template_kind_filter,
-    );
+    let mut workflow_builder = WorkflowBuilder::new(&path, ROOT_PATH.clone())
+        .upgrade::<ContentString, _>(
+            &CFG.arg_default.scheme,
+            vec![&html_clipboard, &txt_clipboard, &stdin],
+            template_kind_filter,
+        );
     if let Some(scheme) = ARGS.scheme.as_deref() {
         workflow_builder.force_scheme(scheme);
     }

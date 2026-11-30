@@ -1,12 +1,12 @@
 //! Extends the built-in Tera filters.
 //! All custom filters check the type of their input variables at runtime and
 //! throw an error if the type is other than specified.
-#[cfg(feature = "renderer")]
-use crate::error::NoteError;
 use crate::config::FILENAME_DOTFILE_MARKER;
 use crate::config::LIB_CFG;
 use crate::config::Scheme;
 use crate::config::TMPL_VAR_FM_;
+#[cfg(feature = "renderer")]
+use crate::error::NoteError;
 use crate::filename::NotePath;
 use crate::filename::NotePathBuf;
 use crate::filename::NotePathStr;
@@ -25,7 +25,7 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 use std::time::SystemTime;
 use tera::value::Key;
-use tera::{Kwargs, Map, State, TeraResult, Tera, Value};
+use tera::{Kwargs, Map, State, Tera, TeraResult, Value};
 
 /// Filter parameter of the `trunc_filter()` limiting the maximum length of
 /// template variables. The filter is usually used to in the note's front matter
@@ -57,8 +57,7 @@ fn date_filter(value: &Value, kwargs: Kwargs, _state: &State) -> TeraResult<Valu
     let fmt_str = kwargs
         .get::<String>("format")?
         .unwrap_or_else(|| "%Y-%m-%d".to_string());
-    let offset = time::UtcOffset::current_local_offset()
-        .unwrap_or(time::UtcOffset::UTC);
+    let offset = time::UtcOffset::current_local_offset().unwrap_or(time::UtcOffset::UTC);
     let odt = time::OffsetDateTime::from_unix_timestamp(secs as i64)
         .unwrap_or_else(|_| time::OffsetDateTime::now_utc())
         .to_offset(offset);
@@ -124,11 +123,7 @@ pub static TERA: LazyLock<Tera> = LazyLock::new(|| {
 /// between the key and the value. When `tab=n` is given, it has precedence
 /// over the default value, read from the configuration file variable
 /// `tmpl.filter.to_yaml_tab`.
-fn to_yaml_filter(
-    val: &Value,
-    kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn to_yaml_filter(val: &Value, kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let scheme = &LIB_CFG.read().scheme[SETTINGS.read().current_scheme];
 
     let val_yaml = if let Some(k) = kwargs.get::<String>("key")? {
@@ -153,11 +148,10 @@ fn to_yaml_filter(
     }
 
     // Formatting: adjust indent.
-    let val_yaml: String = if let Some(tab) =
-        kwargs.get::<u64>("tab")?.or_else(|| {
-            let n = scheme.tmpl.filter.to_yaml_tab;
-            if n == 0 { None } else { Some(n) }
-        }) {
+    let val_yaml: String = if let Some(tab) = kwargs.get::<u64>("tab")?.or_else(|| {
+        let n = scheme.tmpl.filter.to_yaml_tab;
+        if n == 0 { None } else { Some(n) }
+    }) {
         val_yaml
             .lines()
             .map(|l| {
@@ -166,12 +160,12 @@ fn to_yaml_filter(
                 if let Some(colpos) = l.find(": ") {
                     if let Some(key_pos) = l.find(char::is_alphabetic)
                         && key_pos < colpos
-                            && l.find('\'').is_none_or(|p| p >= colpos)
-                            && l.find("\"'").is_none_or(|p| p >= colpos)
-                        {
-                            insert_pos = colpos + ": ".len();
-                            inserts_n = (tab as usize).saturating_sub(insert_pos);
-                        }
+                        && l.find('\'').is_none_or(|p| p >= colpos)
+                        && l.find("\"'").is_none_or(|p| p >= colpos)
+                    {
+                        insert_pos = colpos + ": ".len();
+                        inserts_n = (tab as usize).saturating_sub(insert_pos);
+                    }
                 } else if l.starts_with("- ") {
                     inserts_n = tab as usize;
                 };
@@ -209,11 +203,7 @@ fn to_yaml_filter(
 /// To use the `to_hmtl` filter in HTML templates, add a `safe` filter in last
 /// position. This is no risk, as the `to_html` filter always escapes string
 /// values automatically, regardless of the template type.
-fn to_html_filter(
-    value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn to_html_filter(value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     fn tag_to_html(val: Value, is_root: bool, output: &mut String) {
         if let Some(a) = val.as_array() {
             output.push_str("<ul class=\"fm\">");
@@ -230,8 +220,7 @@ fn to_html_filter(
             let mut entries: Vec<_> = map.iter().collect();
             entries.sort_unstable_by_key(|(a, _)| *a);
             if is_root {
-                let scheme =
-                    &LIB_CFG.read().scheme[SETTINGS.read().current_scheme];
+                let scheme = &LIB_CFG.read().scheme[SETTINGS.read().current_scheme];
                 for &(k, v) in &entries {
                     output.push_str("<div class=\"fm\">");
                     output.push_str(name(scheme, k.as_str().unwrap_or_default()));
@@ -274,11 +263,7 @@ fn to_html_filter(
 /// no translation occurs, e.g. `'fm_unknown'|name` becomes `unknown`.
 /// The input type must be `Value::String` and the output type is
 /// `Value::String`.
-fn name_filter(
-    value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn name_filter(value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let input = value
         .as_str()
         .ok_or_else(|| tera::Error::message("Filter 'name': value must be a string"))?;
@@ -308,11 +293,7 @@ pub(crate) fn name<'a>(scheme: &'a Scheme, input: &'a str) -> &'a str {
 /// the pattern `<html` or `<!DOCTYPE html`.
 /// In any case, the output of the converter is trimmed at the end
 /// (`trim_end()`).
-fn html_to_markup_filter(
-    value: &Value,
-    kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn html_to_markup_filter(value: &Value, kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     // Bring new methods into scope.
     use crate::html::HtmlStr;
 
@@ -357,18 +338,18 @@ fn html_to_markup_filter(
 /// `MarkupLanguage::Unknown`.
 /// The input types must be `Value::String` and the output type is
 /// `Value::String()`
-fn markup_to_html_filter(
-    value: &Value,
-    kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn markup_to_html_filter(value: &Value, kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let input = value
         .as_str()
         .ok_or_else(|| tera::Error::message("Filter 'markup_to_html': value must be a string"))?;
 
     let markup_language = if let Some(ext) = kwargs.get::<String>("extension")? {
         let ml = MarkupLanguage::from(ext.as_str());
-        if ml.is_some() { ml } else { MarkupLanguage::Unkown }
+        if ml.is_some() {
+            ml
+        } else {
+            MarkupLanguage::Unkown
+        }
     } else {
         MarkupLanguage::Unkown
     };
@@ -400,8 +381,11 @@ fn markup_to_html_filter(
             Ok(Err(e)) => {
                 return Err(tera::Error::message(format!(
                     "markup_to_html: {}",
-                    NoteError::RenderError { renderer, msg: e.to_string() }
-                )))
+                    NoteError::RenderError {
+                        renderer,
+                        msg: e.to_string()
+                    }
+                )));
             }
             Err(payload) => {
                 let msg = payload
@@ -412,7 +396,7 @@ fn markup_to_html_filter(
                 return Err(tera::Error::message(format!(
                     "markup_to_html: {}",
                     NoteError::RenderPanic { renderer, msg }
-                )))
+                )));
             }
         }
     };
@@ -436,11 +420,7 @@ fn markup_to_html_filter(
 /// `sort_tag.extra_separator`.
 /// The input type must be `Value::String` and the output type is
 /// `Value::String()`
-fn sanit_filter(
-    value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn sanit_filter(value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let input = value
         .as_str()
         .ok_or_else(|| tera::Error::message("Filter 'sanit': value must be a string"))?;
@@ -465,11 +445,7 @@ fn sanit_filter(
 /// If not found, it returns the empty string.
 /// The input type must be `Value::String` and the output type is
 /// `Value::String()`
-fn link_text_filter(
-    value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn link_text_filter(value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let input = value
         .as_str()
         .ok_or_else(|| tera::Error::message("Filter 'link_text': value must be a string"))?;
@@ -484,11 +460,7 @@ fn link_text_filter(
 /// If not found, it returns the empty string.
 /// The input type must be `Value::String` and the output type is
 /// `Value::String()`
-fn link_dest_filter(
-    value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn link_dest_filter(value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let p = value
         .as_str()
         .ok_or_else(|| tera::Error::message("Filter 'link_dest': value must be a string"))?;
@@ -506,11 +478,7 @@ fn link_dest_filter(
 /// If not found, it returns the empty string.
 /// The input type must be `Value::String` and the output type is
 /// `Value::String()`
-fn link_text_picky_filter(
-    value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn link_text_picky_filter(value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let p = value
         .as_str()
         .ok_or_else(|| tera::Error::message("Filter 'link_text_picky': value must be a string"))?;
@@ -525,11 +493,7 @@ fn link_text_picky_filter(
 /// If not found, it returns the empty string.
 /// The input type must be `Value::String` and the output type is
 /// `Value::String()`
-fn link_title_filter(
-    value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn link_title_filter(value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let p = value
         .as_str()
         .ok_or_else(|| tera::Error::message("Filter 'link_title': value must be a string"))?;
@@ -544,11 +508,7 @@ fn link_title_filter(
 /// If not found, it returns the empty string.
 /// The input type must be `Value::String` and the output type is
 /// `Value::String()`
-fn html_heading_filter(
-    value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn html_heading_filter(value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let p = value
         .as_str()
         .ok_or_else(|| tera::Error::message("Filter 'html_heading': value must be a string"))?;
@@ -562,11 +522,7 @@ fn html_heading_filter(
 /// max `TRUNC_LEN_MAX` bytes of valid UTF-8.
 /// The input type must be `Value::String` and the output type is
 /// `Value::String()`
-fn trunc_filter(
-    value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn trunc_filter(value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let input = value
         .as_str()
         .ok_or_else(|| tera::Error::message("Filter 'trunc': value must be a string"))?;
@@ -585,11 +541,7 @@ fn trunc_filter(
 /// stream.
 /// The input type must be `Value::String` and the output type is
 /// `Value::String()`
-fn heading_filter(
-    value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn heading_filter(value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let p = value
         .as_str()
         .ok_or_else(|| tera::Error::message("Filter 'heading': value must be a string"))?;
@@ -599,33 +551,40 @@ fn heading_filter(
     let mut index = p.len();
 
     if let Some(i) = p.find(". ")
-        && i < index {
-            index = i;
-        }
+        && i < index
+    {
+        index = i;
+    }
     if let Some(i) = p.find(".\n")
-        && i < index {
-            index = i;
-        }
+        && i < index
+    {
+        index = i;
+    }
     if let Some(i) = p.find(".\r\n")
-        && i < index {
-            index = i;
-        }
+        && i < index
+    {
+        index = i;
+    }
     if let Some(i) = p.find('!')
-        && i < index {
-            index = i;
-        }
+        && i < index
+    {
+        index = i;
+    }
     if let Some(i) = p.find('?')
-        && i < index {
-            index = i;
-        }
+        && i < index
+    {
+        index = i;
+    }
     if let Some(i) = p.find("\n\n")
-        && i < index {
-            index = i;
-        }
+        && i < index
+    {
+        index = i;
+    }
     if let Some(i) = p.find("\r\n\r\n")
-        && i < index {
-            index = i;
-        }
+        && i < index
+    {
+        index = i;
+    }
     let content_heading = p[0..index].to_string();
 
     Ok(Value::from(content_heading))
@@ -634,11 +593,7 @@ fn heading_filter(
 /// A Tera filter that takes a path and extracts the tag of the filename.
 /// The input type must be `Value::String` and the output type is
 /// `Value::String()`
-fn file_sort_tag_filter(
-    value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn file_sort_tag_filter(value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let p = value
         .as_str()
         .ok_or_else(|| tera::Error::message("Filter 'file_sort_tag': value must be a string"))?;
@@ -652,14 +607,10 @@ fn file_sort_tag_filter(
 /// This function trims the `sort_tag` if present.
 /// The input type must be `Value::String` and the output type is
 /// `Value::String()`
-fn trim_file_sort_tag_filter(
-    value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
-    let input = value
-        .as_str()
-        .ok_or_else(|| tera::Error::message("Filter 'trim_file_sort_tag': value must be a string"))?;
+fn trim_file_sort_tag_filter(value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
+    let input = value.as_str().ok_or_else(|| {
+        tera::Error::message("Filter 'trim_file_sort_tag': value must be a string")
+    })?;
     let input = PathBuf::from(input);
     let (_, fname, _, _, _) = input.disassemble();
 
@@ -671,11 +622,7 @@ fn trim_file_sort_tag_filter(
 /// and `extension`.
 /// The input type must be `Value::String` and the output type is
 /// `Value::String()`
-fn file_stem_filter(
-    value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn file_stem_filter(value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let input = value
         .as_str()
         .ok_or_else(|| tera::Error::message("Filter 'file_stem': value must be a string"))?;
@@ -692,14 +639,10 @@ fn file_stem_filter(
 /// If there is no copy counter in the input, the output is `Value::Number(0)`.
 /// The input type must be `Value::String` and the output type is
 /// `Value::Number()`
-fn file_copy_counter_filter(
-    value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
-    let input = value
-        .as_str()
-        .ok_or_else(|| tera::Error::message("Filter 'file_copy_counter': value must be a string"))?;
+fn file_copy_counter_filter(value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
+    let input = value.as_str().ok_or_else(|| {
+        tera::Error::message("Filter 'file_copy_counter': value must be a string")
+    })?;
     let input = PathBuf::from(input);
     let (_, _, _, copy_counter, _) = input.disassemble();
     let copy_counter = copy_counter.unwrap_or(0);
@@ -711,11 +654,7 @@ fn file_copy_counter_filter(
 /// file extension. The filename may contain a sort-tag, a copy-counter and
 /// separators. The input type must be `Value::String` and the output type is
 /// `Value::String()`
-fn file_name_filter(
-    value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn file_name_filter(value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let p = value
         .as_str()
         .ok_or_else(|| tera::Error::message("Filter 'file_name': value must be a string"))?;
@@ -739,11 +678,7 @@ fn file_name_filter(
 /// * the array contains only empty strings.
 ///
 /// The parameter `with` can be any `Value` type.
-fn replace_empty_filter(
-    value: &Value,
-    kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn replace_empty_filter(value: &Value, kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let is_empty = if value.is_none() {
         true
     } else if let Some(s) = value.as_str() {
@@ -759,7 +694,9 @@ fn replace_empty_filter(
     };
 
     if is_empty {
-        Ok(kwargs.get::<Value>("with")?.unwrap_or_else(|| value.clone()))
+        Ok(kwargs
+            .get::<Value>("with")?
+            .unwrap_or_else(|| value.clone()))
     } else {
         Ok(value.clone())
     }
@@ -775,11 +712,7 @@ fn replace_empty_filter(
 /// The input type, and the type of the parameter `with` and `with_sort_tag`
 /// must be `Value::String`. The parameter `newline` must be a `Value::Bool` and
 /// the output type is `Value::String()`.
-fn prepend_filter(
-    value: &Value,
-    kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn prepend_filter(value: &Value, kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let input = value
         .as_str()
         .ok_or_else(|| tera::Error::message("Filter 'prepend': value must be a string"))?;
@@ -801,12 +734,14 @@ fn prepend_filter(
     };
 
     if let Some(newline) = kwargs.get::<bool>("newline")?
-        && newline && !res.is_empty() {
-            let mut s = String::new();
-            s.push('\n');
-            s.push_str(&res);
-            res = s;
-        };
+        && newline
+        && !res.is_empty()
+    {
+        let mut s = String::new();
+        s.push('\n');
+        s.push_str(&res);
+        res = s;
+    };
 
     Ok(Value::from(res))
 }
@@ -817,11 +752,7 @@ fn prepend_filter(
 /// The input type, and the type of the parameter `with` must be
 /// `Value::String`. The parameter `newline` must be a `Value::Bool` and the
 /// output type is `Value::String()`.
-fn append_filter(
-    value: &Value,
-    kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn append_filter(value: &Value, kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let input = value
         .as_str()
         .ok_or_else(|| tera::Error::message("Filter 'append': value must be a string"))?;
@@ -848,11 +779,7 @@ fn append_filter(
 /// A Tera filter that takes a path and extracts its file extension.
 /// The input type must be `Value::String()`, the output type is
 /// `Value::String()`.
-fn file_ext_filter(
-    value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn file_ext_filter(value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let p = value
         .as_str()
         .ok_or_else(|| tera::Error::message("Filter 'file_ext': value must be a string"))?;
@@ -872,14 +799,10 @@ fn file_ext_filter(
 /// The filter returns the empty string if none was found.
 /// The input type must be `Value::String()`, the output type is
 /// `Value::String()`.
-fn find_last_created_file(
-    value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
-    let p_str = value
-        .as_str()
-        .ok_or_else(|| tera::Error::message("Filter 'find_last_created_file': value must be a string"))?;
+fn find_last_created_file(value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
+    let p_str = value.as_str().ok_or_else(|| {
+        tera::Error::message("Filter 'find_last_created_file': value must be a string")
+    })?;
 
     let p = Path::new(p_str);
     let last = match p.find_last_created_file() {
@@ -906,11 +829,7 @@ fn find_last_created_file(
 /// on disk already. If this is the case, a subcounter is appended to the
 /// resulting sort-tag.
 /// All input types are `Value::String`. The output type is `Value::String()`.
-fn incr_sort_tag_filter(
-    value: &Value,
-    kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn incr_sort_tag_filter(value: &Value, kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let input = value
         .as_str()
         .ok_or_else(|| tera::Error::message("Filter 'incr_sort_tag': value must be a string"))?;
@@ -1021,11 +940,7 @@ fn incr_sort_tag_filter(
 /// pair with the parameter `remove(key="<var-name>").
 /// The input type must be `Value::Object()`, the parameter must be
 /// `Value::String()` and the output type is `Value::Object()`.
-fn remove_filter(
-    value: &Value,
-    kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn remove_filter(value: &Value, kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let mut map = value
         .clone()
         .into_map()
@@ -1043,11 +958,7 @@ fn remove_filter(
 /// variable exists in the map already, its value is replaced.
 /// The input type must be `Value::Object()`, the `key` parameter must be a
 /// `Value::String()` and the output type is `Value::Object()`.
-fn insert_filter(
-    value: &Value,
-    kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn insert_filter(value: &Value, kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let mut map = value
         .clone()
         .into_map()
@@ -1069,11 +980,7 @@ fn insert_filter(
 /// type is `Value::Array(<Vec<Value::String>>)`. If no language can be
 /// reliably identified, the output is the empty array `Value::Array(vec![])`.
 #[cfg(feature = "lang-detection")]
-fn get_lang_filter(
-    value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn get_lang_filter(value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     let input = value
         .as_str()
         .ok_or_else(|| tera::Error::message("Filter 'get_lang': value must be a string"))?;
@@ -1089,11 +996,7 @@ fn get_lang_filter(
 /// output type depend on a compile feature, and the shipped templates then
 /// fail to render at all in such a build.
 #[cfg(not(feature = "lang-detection"))]
-fn get_lang_filter(
-    _value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn get_lang_filter(_value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     Ok(Value::from(Vec::<String>::new()))
 }
 
@@ -1119,11 +1022,7 @@ fn get_lang_filter(
 /// they cover every output `get_lang` can produce in any feature combination,
 /// the empty string being what it returns without `lang-detection`, and
 /// `None` what `first` yields over an empty array.
-fn map_lang_filter(
-    value: &Value,
-    kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn map_lang_filter(value: &Value, kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     // Empty, in every shape, see above.
     let is_empty = value.is_none()
         || value.is_undefined()
@@ -1172,11 +1071,7 @@ fn map_lang_filter(
 /// The input must be of type `Value::Array(<Vec<a>>)`. If the array has
 /// exactly one element, then the array is flattened to `<a>` otherwise the
 /// input is passed through.
-fn flatten_array_filter(
-    value: &Value,
-    _kwargs: Kwargs,
-    _state: &State,
-) -> TeraResult<Value> {
+fn flatten_array_filter(value: &Value, _kwargs: Kwargs, _state: &State) -> TeraResult<Value> {
     // Type check.
     if !value.is_array() {
         return Err(tera::Error::message("input must be of type array"));
@@ -1393,23 +1288,37 @@ mod tests {
         let input = Value::from(secs);
 
         // Compute expected local date with the same logic as the filter.
-        let offset = time::UtcOffset::current_local_offset()
-            .unwrap_or(time::UtcOffset::UTC);
+        let offset = time::UtcOffset::current_local_offset().unwrap_or(time::UtcOffset::UTC);
         let odt = time::OffsetDateTime::from_unix_timestamp(secs as i64)
             .unwrap()
             .to_offset(offset);
 
         // Default format: %Y-%m-%d
-        let expected = format!("{:04}-{:02}-{:02}", odt.year(), odt.month() as usize, odt.day());
+        let expected = format!(
+            "{:04}-{:02}-{:02}",
+            odt.year(),
+            odt.month() as usize,
+            odt.day()
+        );
         assert_eq!(
             date_filter(&input, Kwargs::default(), &st).unwrap(),
             Value::from(expected)
         );
 
         // Custom format: %Y%m%d
-        let expected = format!("{:04}{:02}{:02}", odt.year(), odt.month() as usize, odt.day());
+        let expected = format!(
+            "{:04}{:02}{:02}",
+            odt.year(),
+            odt.month() as usize,
+            odt.day()
+        );
         assert_eq!(
-            date_filter(&input, Kwargs::from([("format", Value::from("%Y%m%d"))]), &st).unwrap(),
+            date_filter(
+                &input,
+                Kwargs::from([("format", Value::from("%Y%m%d"))]),
+                &st
+            )
+            .unwrap(),
             Value::from(expected)
         );
     }
@@ -1718,8 +1627,7 @@ mod tests {
         let ctx = tera::Context::new();
         let st = State::new(&ctx);
 
-        let result =
-            incr_sort_tag_filter(&Value::from("dir/19-Note.md"), Kwargs::default(), &st);
+        let result = incr_sort_tag_filter(&Value::from("dir/19-Note.md"), Kwargs::default(), &st);
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), Value::from("20"));
 
@@ -1739,14 +1647,12 @@ mod tests {
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), Value::from("da"));
 
-        let result =
-            incr_sort_tag_filter(&Value::from("2cz-Note.md"), Kwargs::default(), &st);
+        let result = incr_sort_tag_filter(&Value::from("2cz-Note.md"), Kwargs::default(), &st);
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), Value::from("2da"));
 
         // Too many letters, default string is ``.
-        let result =
-            incr_sort_tag_filter(&Value::from("2acz-Note.md"), Kwargs::default(), &st);
+        let result = incr_sort_tag_filter(&Value::from("2acz-Note.md"), Kwargs::default(), &st);
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), Value::from(""));
 
@@ -1817,8 +1723,7 @@ mod tests {
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), Value::from("Strange filename_ Yes"));
 
-        let result =
-            sanit_filter(&Value::from("Correct filename.pdf"), Kwargs::default(), &st);
+        let result = sanit_filter(&Value::from("Correct filename.pdf"), Kwargs::default(), &st);
         assert!(result.is_ok());
         assert_eq!(result.unwrap(), Value::from("Correct filename.pdf"));
 
@@ -1836,8 +1741,7 @@ mod tests {
         let input =
             Value::from_serializable(&json!({"title": "my title", "subtitle": "my subtitle"}));
         let expected = Value::from_serializable(&json!({"subtitle": "my subtitle"}));
-        let result =
-            remove_filter(&input, Kwargs::from([("key", Value::from("title"))]), &st);
+        let result = remove_filter(&input, Kwargs::from([("key", Value::from("title"))]), &st);
         assert_eq!(result.unwrap(), expected);
 
         //
@@ -1887,8 +1791,7 @@ mod tests {
         //
         let input = Value::from_serializable(&json!({"title": "my title"}));
         let expected = Value::from_serializable(&json!({"new": null, "title": "my title"}));
-        let result =
-            insert_filter(&input, Kwargs::from([("key", Value::from("fm_new"))]), &st);
+        let result = insert_filter(&input, Kwargs::from([("key", Value::from("fm_new"))]), &st);
         assert_eq!(result.unwrap(), expected);
     }
 
@@ -2003,10 +1906,7 @@ mod tests {
             &st,
         );
         assert!(result.is_ok());
-        assert_eq!(
-            result.unwrap(),
-            Value::from("20230809-'1-My first chapter")
-        );
+        assert_eq!(result.unwrap(), Value::from("20230809-'1-My first chapter"));
 
         let result = prepend_filter(
             &Value::from("1. My first chapter"),
@@ -2089,27 +1989,21 @@ mod tests {
 
         // Test Markdown link in clipboard.
         let input = r#"xxx[Jens Getreu's blog](https://blog.getreu.net "My blog")"#;
-        let output_ln =
-            link_text_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
+        let output_ln = link_text_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
         assert_eq!("Jens Getreu's blog", output_ln.as_str().unwrap());
-        let output_lta =
-            link_dest_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
+        let output_lta = link_dest_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
         assert_eq!("https://blog.getreu.net", output_lta.as_str().unwrap());
-        let output_lti =
-            link_title_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
+        let output_lti = link_title_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
         assert_eq!("My blog", output_lti.as_str().unwrap());
 
         // Test non-link string in clipboard.
         let input = "Tp-Note helps you to quickly get\
             started writing notes.";
-        let output_ln =
-            link_text_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
+        let output_ln = link_text_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
         assert_eq!("", output_ln.as_str().unwrap());
-        let output_lta =
-            link_dest_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
+        let output_lta = link_dest_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
         assert_eq!("", output_lta.as_str().unwrap());
-        let output_lti =
-            link_title_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
+        let output_lti = link_title_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
         assert_eq!("", output_lti.as_str().unwrap());
     }
 
@@ -2129,8 +2023,7 @@ Some more text."#;
         assert_eq!(output.as_str().unwrap(), "tpnote:locallink.md");
 
         // Test picky version also.
-        let output =
-            link_text_picky_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
+        let output = link_text_picky_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
         assert_eq!(output.as_str().unwrap(), "Jens Getreu's blog");
 
         //
@@ -2140,8 +2033,7 @@ Some more text."#;
         assert_eq!(output.as_str().unwrap(), "into_bytes");
 
         // Test picky version also.
-        let output =
-            link_text_picky_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
+        let output = link_text_picky_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
         assert_eq!(output.as_str().unwrap(), "into_bytes");
     }
 
@@ -2359,14 +2251,12 @@ Some more text."#;
         // Test file tag.
         let input =
             "/usr/local/WEB-SERVER-CONTENT/blog.getreu.net/projects/tp-note/20200908-My file.md";
-        let output =
-            file_sort_tag_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
+        let output = file_sort_tag_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
         assert_eq!("20200908", output.as_str().unwrap());
 
         let input =
             "/usr/local/WEB-SERVER-CONTENT/blog.getreu.net/projects/tp-note/20200908-My dir/";
-        let output =
-            file_sort_tag_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
+        let output = file_sort_tag_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
         assert_eq!("20200908", output.as_str().unwrap());
 
         //
@@ -2388,8 +2278,7 @@ Some more text."#;
         //
         // Test copy counter filter.
         let input = "/usr/local/WEB-SERVER-CONTENT/blog.getreu.net/projects/tp-note/20200908-My file(123).md";
-        let output =
-            file_copy_counter_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
+        let output = file_copy_counter_filter(&Value::from(input), Kwargs::default(), &st).unwrap();
         assert_eq!(123, output.as_i64().unwrap());
 
         let input =
@@ -2456,9 +2345,12 @@ Some more text."#;
         // `None` counts as empty, like every other empty shape: it takes the
         // `default` when there is one, and is forwarded when there is not.
         let input = Value::none();
-        let output =
-            map_lang_filter(&input, Kwargs::from([("default", Value::from("test"))]), &st)
-                .unwrap();
+        let output = map_lang_filter(
+            &input,
+            Kwargs::from([("default", Value::from("test"))]),
+            &st,
+        )
+        .unwrap();
         assert_eq!(Value::from_serializable(&json!(["test"])), output);
 
         let input = Value::none();
@@ -2468,9 +2360,12 @@ Some more text."#;
         // The empty string is what `get_lang` returns when the crate is built
         // without the `lang-detection` feature.
         let input = Value::from("");
-        let output =
-            map_lang_filter(&input, Kwargs::from([("default", Value::from("test"))]), &st)
-                .unwrap();
+        let output = map_lang_filter(
+            &input,
+            Kwargs::from([("default", Value::from("test"))]),
+            &st,
+        )
+        .unwrap();
         assert_eq!(Value::from_serializable(&json!(["test"])), output);
 
         let input = Value::from_serializable(&json!([""]));

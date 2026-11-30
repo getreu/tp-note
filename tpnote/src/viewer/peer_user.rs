@@ -165,8 +165,7 @@ mod tests {
         // Keep the client socket alive for the duration of the lookup.
         let _client = TcpStream::connect(addr).unwrap();
         let (server, _) = listener.accept().unwrap();
-        let check =
-            identify_peer_user(server.local_addr().unwrap(), server.peer_addr().unwrap());
+        let check = identify_peer_user(server.local_addr().unwrap(), server.peer_addr().unwrap());
         assert_eq!(check.relation, PeerUser::Same);
         // Both ends are this process, so both names resolve and are equal.
         assert_eq!(check.local_user, check.peer_user);

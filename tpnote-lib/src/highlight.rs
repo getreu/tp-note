@@ -213,7 +213,9 @@ impl<'a, I: Iterator<Item = Event<'a>>> Iterator for SyntaxPreprocessor<'a, I> {
             // It is kept here for backwards compatibility.
             #[cfg(feature = "latex")]
             Event::Code(c) if c.len() > 1 && c.starts_with('$') && c.ends_with('$') => {
-                return Some(self.render_math(&c[1..c.len() - 1], latex2mathml::DisplayStyle::Inline));
+                return Some(
+                    self.render_math(&c[1..c.len() - 1], latex2mathml::DisplayStyle::Inline),
+                );
             }
             #[cfg(feature = "latex")]
             Event::InlineMath(c) => {
@@ -272,7 +274,9 @@ impl<'a, I: Iterator<Item = Event<'a>>> Iterator for SyntaxPreprocessor<'a, I> {
                 // notes; consistent with the existing raw-HTML passthrough.
                 // Sanitization deferred.
                 Ok(svg) => Event::Html(format!("<div class=\"mermaid\">{svg}</div>").into()),
-                Err(msg) => self.embedded_error_event("Mermaid", mermaid_error_html(&msg, &code), msg),
+                Err(msg) => {
+                    self.embedded_error_event("Mermaid", mermaid_error_html(&msg, &code), msg)
+                }
             });
         }
 

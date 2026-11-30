@@ -11,9 +11,10 @@ impl CodeHandler {
     fn find_code_child(handle: &Handle) -> Option<Handle> {
         for child in handle.children.borrow().iter() {
             if let NodeData::Element { ref name, .. } = child.data
-                && &*name.local == "code" {
-                    return Some(child.clone());
-                }
+                && &*name.local == "code"
+            {
+                return Some(child.clone());
+            }
         }
         None
     }
@@ -35,22 +36,23 @@ impl CodeHandler {
                 printer.append_str("\n```");
 
                 if let Some(handle) = start.and_then(Self::find_code_child)
-                    && let NodeData::Element { ref attrs, .. } = handle.data {
-                        let attrs = attrs.borrow();
-                        let class = attrs
-                            .iter()
-                            .find(|attr| attr.name.local.to_string() == "class");
-                        if let Some(class) = class {
-                            let class = &*class.value;
-                            let lang = class
-                                .split(" ")
-                                .filter_map(|v| v.strip_prefix("language-"))
-                                .next();
-                            if let Some(lang) = lang {
-                                printer.append_str(lang);
-                            }
+                    && let NodeData::Element { ref attrs, .. } = handle.data
+                {
+                    let attrs = attrs.borrow();
+                    let class = attrs
+                        .iter()
+                        .find(|attr| attr.name.local.to_string() == "class");
+                    if let Some(class) = class {
+                        let class = &*class.value;
+                        let lang = class
+                            .split(" ")
+                            .filter_map(|v| v.strip_prefix("language-"))
+                            .next();
+                        if let Some(lang) = lang {
+                            printer.append_str(lang);
                         }
                     }
+                }
 
                 printer.insert_newline();
 

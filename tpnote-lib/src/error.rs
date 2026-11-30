@@ -507,7 +507,9 @@ macro_rules! note_error_tera_template {
             _ => String::new(),
         };
         if let Some(stripped) = raw_msg.strip_prefix("markup_to_html: ") {
-            NoteError::MarkupError { msg: stripped.to_string() }
+            NoteError::MarkupError {
+                msg: stripped.to_string(),
+            }
         } else {
             let source_str = match std::error::Error::source(&$e) {
                 Some(s) => s

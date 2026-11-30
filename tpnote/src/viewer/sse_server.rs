@@ -210,21 +210,18 @@ pub fn manage_connections(
                     let session_cookie = session_cookie.clone();
                     let conn_counter = conn_counter.clone();
                     let context = context.clone();
-                    move || {
-                        match ServerThread::new(
-                            event_rx,
-                            stream,
-                            allowed_urls,
-                            delivered_tpnote_docs,
-                            session_cookie,
-                            conn_counter,
-                            context,
-                        ) {
-                            Ok(mut st) => st.serve_connection(),
-                            Err(e) => log::warn!(
-                                "Dropping TCP connection (no local socket address): {}",
-                                e
-                            ),
+                    move || match ServerThread::new(
+                        event_rx,
+                        stream,
+                        allowed_urls,
+                        delivered_tpnote_docs,
+                        session_cookie,
+                        conn_counter,
+                        context,
+                    ) {
+                        Ok(mut st) => st.serve_connection(),
+                        Err(e) => {
+                            log::warn!("Dropping TCP connection (no local socket address): {}", e)
                         }
                     }
                 });
@@ -296,10 +293,7 @@ impl ServerThread {
         let port = stream.local_addr()?.port();
         let live_update_js = format!(
             "{}{}:{}{}",
-            SSE_CLIENT_CODE1,
-            LOCALHOST,
-            port,
-            SSE_CLIENT_CODE2
+            SSE_CLIENT_CODE1, LOCALHOST, port, SSE_CLIENT_CODE2
         );
 
         Ok(Self {
@@ -537,24 +531,25 @@ impl ServerThread {
 
                 // Check if the HTTP header is complete and valid.
                 if res.is_complete()
-                    && let (Some(method), Some(path)) = (req.method, req.path) {
-                        // Extract headers as owned values before `req` (and
-                        // its borrow of `headers`) goes out of scope.
-                        let cookie: Option<String> = req
-                            .headers
-                            .iter()
-                            .find(|h| h.name.eq_ignore_ascii_case("Cookie"))
-                            .and_then(|h| str::from_utf8(h.value).ok())
-                            .and_then(|s| parse_tpnote_cookie(s, self.port));
-                        let host: Option<String> = req
-                            .headers
-                            .iter()
-                            .find(|h| h.name.eq_ignore_ascii_case("Host"))
-                            .and_then(|h| str::from_utf8(h.value).ok())
-                            .map(|s| s.trim().to_string());
-                        // This is the only regular exit.
-                        break 'assemble_tcp_chunks (method, path, cookie, host);
-                    };
+                    && let (Some(method), Some(path)) = (req.method, req.path)
+                {
+                    // Extract headers as owned values before `req` (and
+                    // its borrow of `headers`) goes out of scope.
+                    let cookie: Option<String> = req
+                        .headers
+                        .iter()
+                        .find(|h| h.name.eq_ignore_ascii_case("Cookie"))
+                        .and_then(|h| str::from_utf8(h.value).ok())
+                        .and_then(|s| parse_tpnote_cookie(s, self.port));
+                    let host: Option<String> = req
+                        .headers
+                        .iter()
+                        .find(|h| h.name.eq_ignore_ascii_case("Host"))
+                        .and_then(|h| str::from_utf8(h.value).ok())
+                        .map(|s| s.trim().to_string());
+                    // This is the only regular exit.
+                    break 'assemble_tcp_chunks (method, path, cookie, host);
+                };
                 // We quit with error. There is nothing more we can do here.
                 return Err(ViewerError::StreamParse {
                     source_str: std::str::from_utf8(&buffer)
@@ -617,10 +612,7 @@ impl ServerThread {
                                      (expected: {expected}, got: {got})"
                                 ),
                             )?;
-                            return Err(ViewerError::SessionCookieRejected {
-                                expected,
-                                got,
-                            });
+                            return Err(ViewerError::SessionCookieRejected { expected, got });
                         }
                     }
                     // Unbound.
@@ -653,10 +645,7 @@ impl ServerThread {
                                          (expected: {expected}, got: {got})"
                                     ),
                                 )?;
-                                return Err(ViewerError::SessionCookieRejected {
-                                    expected,
-                                    got,
-                                });
+                                return Err(ViewerError::SessionCookieRejected { expected, got });
                             }
                             // else: raced, but this client already holds the
                             // matching cookie -> fall through.
@@ -839,7 +828,10 @@ mod tests {
             parse_tpnote_cookie("tpnote-4444=deadbeef", 4444).as_deref(),
             Some("deadbeef")
         );
-        assert_eq!(parse_tpnote_cookie(" tpnote-4444=x ", 4444).as_deref(), Some("x"));
+        assert_eq!(
+            parse_tpnote_cookie(" tpnote-4444=x ", 4444).as_deref(),
+            Some("x")
+        );
         assert_eq!(parse_tpnote_cookie("nope=1", 4444), None);
         assert_eq!(parse_tpnote_cookie("xtpnote-4444=1", 4444), None);
         assert_eq!(parse_tpnote_cookie("", 4444), None);
@@ -919,18 +911,16 @@ mod tests {
             let port = listener.local_addr().unwrap().port();
 
             let uniq = SEQ.fetch_add(1, Ordering::Relaxed);
-            let root_path = std::env::temp_dir().join(format!(
-                "tpnote-itest-{}-{}",
-                std::process::id(),
-                uniq
-            ));
+            let root_path =
+                std::env::temp_dir().join(format!("tpnote-itest-{}-{}", std::process::id(), uniq));
             fs::create_dir_all(&root_path).unwrap();
             let doc: PathBuf = root_path.join("note.md");
             fs::write(&doc, note).unwrap();
 
             // Accept gate already open (`true`) so the server serves at once.
             let start_accepting = Arc::new((Mutex::new(true), Condvar::new()));
-            let event_tx_list: Arc<Mutex<Vec<SyncSender<SseToken>>>> = Arc::new(Mutex::new(Vec::new()));
+            let event_tx_list: Arc<Mutex<Vec<SyncSender<SseToken>>>> =
+                Arc::new(Mutex::new(Vec::new()));
             let doc_for_server = doc.clone();
             thread::spawn(move || {
                 manage_connections(
@@ -1089,7 +1079,10 @@ mod tests {
             assert_eq!(status(&resp), 200, "first GET / should render:\n{resp}");
             let tok = cookie_token(&resp).expect("binding response must Set-Cookie tpnote=");
             assert_eq!(tok.len(), 32, "session token is 32 hex chars");
-            assert!(resp.contains("HttpOnly"), "cookie must be HttpOnly:\n{resp}");
+            assert!(
+                resp.contains("HttpOnly"),
+                "cookie must be HttpOnly:\n{resp}"
+            );
             assert!(resp.contains("SameSite=Lax"), "cookie must be SameSite=Lax");
         }
 
@@ -1108,7 +1101,11 @@ mod tests {
             let _ = cookie_token(&get(port, "/", &[])).expect("bind");
             // Now bound; a request lacking the cookie is refused.
             let resp = get(port, "/", &[]);
-            assert_eq!(status(&resp), 403, "missing cookie once bound => 403:\n{resp}");
+            assert_eq!(
+                status(&resp),
+                403,
+                "missing cookie once bound => 403:\n{resp}"
+            );
         }
 
         #[test]
@@ -1225,7 +1222,11 @@ mod tests {
             // metadata. Unbound `GET /events` is refused with `403`.
             let port = boot(NOTE);
             let resp = get(port, "/events", &[]);
-            assert_eq!(status(&resp), 403, "unbound /events must be refused:\n{resp}");
+            assert_eq!(
+                status(&resp),
+                403,
+                "unbound /events must be refused:\n{resp}"
+            );
         }
 
         #[test]
@@ -1253,7 +1254,10 @@ mod tests {
                 "favicon should be served; status line was {:?}",
                 fav.lines().next()
             );
-            assert!(cookie_token(&fav).is_none(), "favicon must not bind the session");
+            assert!(
+                cookie_token(&fav).is_none(),
+                "favicon must not bind the session"
+            );
             // The session is still unbound, so a fresh navigation still binds.
             let nav = get(port, "/", &[]);
             assert_eq!(status(&nav), 200);
@@ -1292,11 +1296,20 @@ mod tests {
             fs::create_dir_all(&doc_dir).unwrap();
 
             let doc = doc_dir.join("00-index.md");
-            fs::write(&doc, "---\ntitle: itest\n---\n\n[sibling](<01-sibling.md>)\n").unwrap();
-            fs::write(doc_dir.join("01-sibling.md"), "---\ntitle: sibling\n---\n\nHi.\n").unwrap();
+            fs::write(
+                &doc,
+                "---\ntitle: itest\n---\n\n[sibling](<01-sibling.md>)\n",
+            )
+            .unwrap();
+            fs::write(
+                doc_dir.join("01-sibling.md"),
+                "---\ntitle: sibling\n---\n\nHi.\n",
+            )
+            .unwrap();
 
             let start_accepting = Arc::new((Mutex::new(true), Condvar::new()));
-            let event_tx_list: Arc<Mutex<Vec<SyncSender<SseToken>>>> = Arc::new(Mutex::new(Vec::new()));
+            let event_tx_list: Arc<Mutex<Vec<SyncSender<SseToken>>>> =
+                Arc::new(Mutex::new(Vec::new()));
             thread::spawn(move || {
                 manage_connections(event_tx_list, listener, start_accepting, doc, root_path)
             });
@@ -1326,10 +1339,17 @@ mod tests {
                 href.contains("%23"),
                 "href must encode the '#' in the directory name: {href}"
             );
-            assert!(!href.contains('#'), "href must not contain a bare '#': {href}");
+            assert!(
+                !href.contains('#'),
+                "href must not contain a bare '#': {href}"
+            );
 
             let resp = get(port, href, &[("Cookie", cookie.as_str())]);
-            assert_eq!(status(&resp), 200, "sibling note must be reachable:\n{resp}");
+            assert_eq!(
+                status(&resp),
+                200,
+                "sibling note must be reachable:\n{resp}"
+            );
         }
 
         /// Boots a viewer serving a base note that links to a sibling note in
@@ -1340,13 +1360,20 @@ mod tests {
             let port = listener.local_addr().unwrap().port();
 
             let uniq = SEQ.fetch_add(1, Ordering::Relaxed);
-            let base = std::env::temp_dir()
-                .join(format!("tpnote-itest-frag-{}-{}", std::process::id(), uniq));
+            let base = std::env::temp_dir().join(format!(
+                "tpnote-itest-frag-{}-{}",
+                std::process::id(),
+                uniq
+            ));
             let sub = base.join("sub");
             fs::create_dir_all(&sub).unwrap();
 
             let doc = base.join("00-index.md");
-            fs::write(&doc, "---\ntitle: itest\n---\n\n[sibling](<sub/01-other.md>)\n").unwrap();
+            fs::write(
+                &doc,
+                "---\ntitle: itest\n---\n\n[sibling](<sub/01-other.md>)\n",
+            )
+            .unwrap();
             fs::write(
                 sub.join("01-other.md"),
                 "---\ntitle: sibling\n---\n\n## T2 {#t2}\n\n[jump](#t2)\n",
@@ -1354,7 +1381,8 @@ mod tests {
             .unwrap();
 
             let start_accepting = Arc::new((Mutex::new(true), Condvar::new()));
-            let event_tx_list: Arc<Mutex<Vec<SyncSender<SseToken>>>> = Arc::new(Mutex::new(Vec::new()));
+            let event_tx_list: Arc<Mutex<Vec<SyncSender<SseToken>>>> =
+                Arc::new(Mutex::new(Vec::new()));
             thread::spawn(move || {
                 manage_connections(event_tx_list, listener, start_accepting, doc, base)
             });

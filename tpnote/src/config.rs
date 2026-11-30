@@ -438,9 +438,7 @@ impl Cfg {
                         .unwrap_or(true)
                 });
                 if had_app_args {
-                    warnings.push(ConfigFileError::ConfigFileAppArgsIgnored {
-                        path: path.clone(),
-                    });
+                    warnings.push(ConfigFileError::ConfigFileAppArgsIgnored { path: path.clone() });
                 }
                 v.try_into::<CfgVal>()
                     .expect("removing a key cannot invalidate already-valid TOML")
@@ -866,8 +864,7 @@ impl ProjectPaths {
                 .unwrap_or_else(|| Path::new("./"))
                 .to_path_buf()
         };
-        let (root_path, config_chain, searched_chain) =
-            ProjectPaths::walk_project_paths(&dir_path);
+        let (root_path, config_chain, searched_chain) = ProjectPaths::walk_project_paths(&dir_path);
         ProjectPaths {
             root_path,
             config_paths: ProjectPaths::assemble_config_paths(&config_chain),

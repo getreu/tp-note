@@ -542,20 +542,23 @@ impl Hyperlink for Link<'_> {
             // No `:`
             None => {
                 if !format.is_empty()
-                    && let Some(idx) = short_text.find(format) {
-                        short_text = &short_text[..idx];
-                    };
+                    && let Some(idx) = short_text.find(format)
+                {
+                    short_text = &short_text[..idx];
+                };
             }
             // Some `:`
             Some((from, to)) => {
                 if !from.is_empty()
-                    && let Some(idx) = short_text.find(from) {
-                        short_text = &short_text[(idx + from.len())..];
-                    };
+                    && let Some(idx) = short_text.find(from)
+                {
+                    short_text = &short_text[(idx + from.len())..];
+                };
                 if !to.is_empty()
-                    && let Some(idx) = short_text.find(to) {
-                        short_text = &short_text[..idx];
-                    };
+                    && let Some(idx) = short_text.find(to)
+                {
+                    short_text = &short_text[..idx];
+                };
             }
         }
         // Store the result.
@@ -947,7 +950,10 @@ fn scan_headings(html: &str) -> HtmlScan {
                 k = region.end;
                 continue;
             }
-            if CLOSING.iter().any(|&pat| html[k + cs..k + cs + ce].starts_with(pat)) {
+            if CLOSING
+                .iter()
+                .any(|&pat| html[k + cs..k + cs + ce].starts_with(pat))
+            {
                 heading_end = Some(k + cs);
                 break;
             }
@@ -979,7 +985,12 @@ fn scan_headings(html: &str) -> HtmlScan {
         }
         let text = html_escape::decode_html_entities(&cleaned).into_owned();
 
-        headings.push(HeadingMatch { tag_close, existing_id, enclosing_id, text });
+        headings.push(HeadingMatch {
+            tag_close,
+            existing_id,
+            enclosing_id,
+            text,
+        });
 
         prev_tag = None;
         i = heading_end;
@@ -2221,17 +2232,17 @@ mod tests {
         let input = "<a href=\"#ch1\">Chapter one</a>".to_string();
         let expected = "<a href=\"#ch1\">Chapter one</a>";
 
-        for kind in [LocalLinkKind::Off, LocalLinkKind::Short, LocalLinkKind::Long] {
+        for kind in [
+            LocalLinkKind::Off,
+            LocalLinkKind::Short,
+            LocalLinkKind::Long,
+        ] {
             let allowed_urls = Arc::new(RecursiveRwLock::new(HashSet::new()));
-            let output = rewrite_links(
-                input.clone(),
-                root_path,
-                docdir,
-                kind,
-                false,
-                allowed_urls,
+            let output = rewrite_links(input.clone(), root_path, docdir, kind, false, allowed_urls);
+            assert_eq!(
+                output, expected,
+                "mode {kind:?} must leave a bare fragment untouched"
             );
-            assert_eq!(output, expected, "mode {kind:?} must leave a bare fragment untouched");
         }
     }
 
@@ -2268,7 +2279,10 @@ mod tests {
 
         let output = assign_heading_ids(HEADING_FIXTURE.to_string(), HeadingIdPolicy::Gfm);
         assert_eq!(output, expected);
-        assert!(!output.contains("{#ch1}"), "raw heading-attribute syntax must never leak");
+        assert!(
+            !output.contains("{#ch1}"),
+            "raw heading-attribute syntax must never leak"
+        );
     }
 
     #[test]
@@ -2298,7 +2312,10 @@ mod tests {
         use crate::config::HeadingIdPolicy;
 
         let output = assign_heading_ids(HEADING_FIXTURE.to_string(), HeadingIdPolicy::Off);
-        assert_eq!(output, HEADING_FIXTURE, "Off must leave the HTML byte-for-byte unchanged");
+        assert_eq!(
+            output, HEADING_FIXTURE,
+            "Off must leave the HTML byte-for-byte unchanged"
+        );
     }
 
     #[test]
@@ -2334,7 +2351,10 @@ mod tests {
         .to_string();
 
         let output = assign_heading_ids(input.clone(), HeadingIdPolicy::Gfm);
-        assert_eq!(output, input, "an anchor on the wrapper is already the heading's anchor");
+        assert_eq!(
+            output, input,
+            "an anchor on the wrapper is already the heading's anchor"
+        );
         assert_eq!(output.matches("id=\"heading-1\"").count(), 1);
         assert_eq!(output.matches("id=\"heading-2\"").count(), 1);
     }
@@ -2488,9 +2508,7 @@ mod tests {
         // request path against, so encoding the `href` must not encode
         // this side too.
         let url = allowed_urls.read();
-        assert!(url.contains(&PathBuf::from(
-            "/Meeting #12-Project kickoff/01-Agenda.md"
-        )));
+        assert!(url.contains(&PathBuf::from("/Meeting #12-Project kickoff/01-Agenda.md")));
     }
 
     #[test]

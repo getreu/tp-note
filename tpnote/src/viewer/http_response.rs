@@ -204,11 +204,7 @@ impl HttpResponse for ServerThread {
                     Path::new(&TMPL_HTML_VAR_VIEWER_HIGHLIGHTING_CSS_PATH_VALUE),
                     MAX_AGE,
                     "text/css",
-                    LIB_CFG
-                        .read()
-                        .tmpl_html
-                        .viewer_highlighting_css
-                        .as_bytes(),
+                    LIB_CFG.read().tmpl_html.viewer_highlighting_css.as_bytes(),
                 )?;
             }
 
@@ -348,8 +344,7 @@ impl HttpResponse for ServerThread {
                 // of delivered documents, then deliver.
                 if MarkupLanguage::from(extension).is_some() {
                     if abspath.is_file() {
-                        let delivered_docs_count =
-                            self.delivered_tpnote_docs.read().len();
+                        let delivered_docs_count = self.delivered_tpnote_docs.read().len();
                         if delivered_docs_count < CFG.viewer.displayed_tpnote_count_max {
                             let html = self.render_content_and_error(&abspath)?;
                             self.respond_content_ok(&abspath, 0, "text/html", html.as_bytes())?;

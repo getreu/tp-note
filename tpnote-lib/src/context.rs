@@ -1046,7 +1046,11 @@ mod tests {
         use crate::context::Context;
         use crate::front_matter::FrontMatter;
         use std::path::Path;
-        let context = Context::from(Path::new("/path/to/mynote.md"), Path::new("/path/to").to_path_buf()).unwrap();
+        let context = Context::from(
+            Path::new("/path/to/mynote.md"),
+            Path::new("/path/to").to_path_buf(),
+        )
+        .unwrap();
         let context = context
             .insert_front_matter(&FrontMatter::try_from("title: My Stdin.\nsome: text").unwrap());
 
@@ -1075,7 +1079,11 @@ mod tests {
         use crate::context::Context;
         use crate::front_matter::FrontMatter;
         use std::path::Path;
-        let context = Context::from(Path::new("/path/to/mynote.md"), Path::new("/path/to").to_path_buf()).unwrap();
+        let context = Context::from(
+            Path::new("/path/to/mynote.md"),
+            Path::new("/path/to").to_path_buf(),
+        )
+        .unwrap();
         let context = context
             .insert_front_matter(&FrontMatter::try_from("title: My Stdin.\nsome: text").unwrap());
         let context = context.set_state_ready_for_content_template();
@@ -1108,7 +1116,11 @@ mod tests {
         use crate::settings::set_test_default_settings;
         use std::path::Path;
         set_test_default_settings().unwrap();
-        let context = Context::from(Path::new("/path/to/mynote.md"), Path::new("/path/to").to_path_buf()).unwrap();
+        let context = Context::from(
+            Path::new("/path/to/mynote.md"),
+            Path::new("/path/to").to_path_buf(),
+        )
+        .unwrap();
         let c1 = ContentString::from_string(
             String::from("Data from clipboard."),
             "txt_clipboard".to_string(),
@@ -1339,9 +1351,12 @@ mod tests {
         // Sanity check: the split logic does recognise a header here.
         assert!(!c.header().is_empty());
 
-        let context = Context::from(Path::new("/path/to/mynote.md"), Path::new("/path/to").to_path_buf()).unwrap();
-        let result = context
-            .insert_front_matter_and_raw_text_from_existing_content(&vec![&c]);
+        let context = Context::from(
+            Path::new("/path/to/mynote.md"),
+            Path::new("/path/to").to_path_buf(),
+        )
+        .unwrap();
+        let result = context.insert_front_matter_and_raw_text_from_existing_content(&vec![&c]);
 
         assert!(result.is_ok(), "expected Ok, got: {:?}", result.err());
 

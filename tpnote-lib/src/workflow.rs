@@ -591,8 +591,9 @@ fn synchronize_filename<T: Content>(
         }
         Some(v) => match v.as_str() {
             Some(s) if !s.is_empty() => {
-                settings
-                    .with_upgraded(|settings| settings.update_current_scheme(SchemeSource::Force(s)))?;
+                settings.with_upgraded(|settings| {
+                    settings.update_current_scheme(SchemeSource::Force(s))
+                })?;
                 log::info!("Switch to scheme `{}` as indicated in front matter", s);
             }
             Some(_) => {
