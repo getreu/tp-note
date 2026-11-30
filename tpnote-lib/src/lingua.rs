@@ -366,4 +366,66 @@ mod tests {
         // Release the lock.
         drop(_settings);
     }
+
+    /// `Monolingual` with a list of exactly one candidate, the combination the
+    /// configuration check lets through and `Multilingual` rejects. Lingua
+    /// builds a one-language detector from it, which asks whether the input
+    /// looks like that language at all and never names another.
+    #[test]
+    fn test_get_lang3() {
+        use crate::{
+            config::{GetLang, Mode},
+            settings::Settings,
+        };
+        use lingua::IsoCode639_1;
+
+        // The `get_lang` filter requires an initialized `SETTINGS` object.
+        // Lock the config object for this test.
+        let get_lang_filter = GetLang {
+            mode: Mode::Monolingual,
+            language_candidates: vec![IsoCode639_1::EN],
+            relative_distance_min: 0.2,
+            consecutive_words_min: 5,
+            words_total_percentage_min: 10,
+        };
+
+        let mut settings = SETTINGS.write();
+        *settings = Settings::default();
+        settings.get_lang_filter = get_lang_filter;
+        // This locks `SETTINGS` for further write access in this scope.
+        let _settings = RecursiveRwLockWriteGuard::<'_, _>::downgrade(settings);
+
+        // The one candidate is reported.
+        let input = "How to set up a roof rack on an estate car";
+        let output = get_lang(input).unwrap();
+        assert_eq!(output, ["en"]);
+
+        // Input far enough from it is reported as nothing at all.
+        let input = "Das Treffen ist um zwölf Uhr mittags im Büro.";
+        let output = get_lang(input).unwrap();
+        assert!(output.is_empty());
+
+        let input = "1917039480 50198%-328470";
+        let output = get_lang(input).unwrap();
+        assert!(output.is_empty());
+
+        // A one-language detector weighs the input against that language
+        // alone, so input close enough to it still passes: this French
+        // sentence comes back as English. Candidates to tell apart belong in
+        // the list; one candidate only asks whether its language fits.
+        let input = "Il est venu beaucoup trop tard pour le dîner.";
+        let output = get_lang(input).unwrap();
+        assert_eq!(output, ["en"]);
+
+        // Whatever the snippets, the answer never holds more than the one
+        // candidate: the German half of this input is dropped, not labelled.
+        let input = "Good morning everyone. \
+        https://example.com/x \
+        Das Treffen ist um zwölf Uhr mittags im Büro.";
+        let output = get_lang(input).unwrap();
+        assert_eq!(output, ["en"]);
+
+        // Release the lock.
+        drop(_settings);
+    }
 }
