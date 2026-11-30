@@ -2136,11 +2136,21 @@ The algorithm can also search for multiple languages in the input text:
 filter.get_lang.mode = "Multilingual"
 ```
 
+'`Multilingual`' reports more than one language and needs more than one
+candidate to report them out of, so it does not combine with a
+'`language_candidates`' list of exactly one language: Tp-Note rejects the two
+together when it reads the configuration file, naming the scheme they occur
+in. The empty list is no exception to this, standing as it does for every
+language compiled in. A list of one language belongs to '`Monolingual`', which
+one language satisfies - Lingua then weighs the input against that language
+alone, answering with it or with nothing at all, rather than choosing between
+candidates.
+
 The language detection algorithm can be fine-tuned with:
 
 ```toml
 [base_scheme.tmpl]
-filter.get_lang.minimum_relative_distance = 0.3
+filter.get_lang.relative_distance_min = 0.3
 filter.get_lang.consecutive_words_min  = 7
 filter.get_lang.words_total_percentage_min = 10
 ```
@@ -2149,7 +2159,7 @@ The above parameters can reduce false positives when determining the
 natural language with the '`get_lang`' filter. Setting them to 0 finds
 more languages, but leads to more false positives. A higher value
 enforces criteria to ignore some words when guessing the languages. The
-'`minimum_relative_distance `' excludes words that appear in more than one
+'`relative_distance_min`' excludes words that appear in more than one
 language. Valid values are between '`0.0`' and '`0.99`'.
 '`consecutive_words_min`' sets the minimum of consecutive words in one language
 to be considered. '`words_total_percentage_min`' sets the minimum word count
