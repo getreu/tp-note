@@ -110,6 +110,11 @@ empty_enabled = true
 ### unknown, vita, vxworks, wasi, watchos.
 unix.browser = [
     [
+    "brave",
+    "--new-window",
+    "--incognito",
+],
+    [
     "librewolf",
     "--new-window",
     "--private-window",
