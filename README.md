@@ -12,10 +12,10 @@ template-driven Markdown files with synchronized filenames and no database.**
 Tp-Note is a versatile note-taking tool designed for both desktop and console
 environments. It allows users to create, edit, and manage notes efficiently.
 Tp-Note is designed to bridge the gap between unstructured clipboard data and
-organized, local file storage. It is primarily built in Rust and follows a
-"file-centric" philosophy where the filename itself acts as a synchronized piece
-of metadata. This tool is ideal for users looking for a simple yet powerful way
-to manage their notes across different platforms.
+organized, local file storage. It is built in Rust and follows a "file-centric"
+approach where the filename itself acts as a synchronized piece of metadata.
+This tool suits users looking for a simple yet powerful way to manage their
+notes across different platforms.
 
 ![Screenshot](./assets/tpnote-screenshot.png)
 
@@ -31,16 +31,22 @@ A more sophisticated example using the “Zettelkasten” scheme:
   filenames are composed.
 - **Markdown Support**: Users can convert HTML content to Markdown. Notes
   are rendered from Markdown to HTML when viewed with Tp-Note's internal web
-  server.
+  server.[^rst]
 - **Plain Markdown Viewer/Editor**: Tp-Note can open, view, and edit any plain
-  Markdown file — even without a YAML front matter header — without modifying it.
-  Notes are navigated in your web browser and edited in your text editor.
+  Markdown file without adding Tp-Note's YAML header. Notes are navigated in
+  your web browser and edited in your text editor.
 - **File Management**: Notes are created from existing files or directories.
   Every note is one Markdown file and links to others by their filename or by
   their sort tag.
 - **Metadata Automation**: Filename and YAML header are two representations of
   the same metadata, which Tp-Note keeps in sync. The metadata itself is
   generated automatically.
+
+[^rst]:
+    Notes with the `.rst` extension are rendered as ReStructuredText. Only a
+    small subset of its syntax is supported, and this feature is experimental.
+    HTML clipboard content is not converted to ReStructuredText; its plain
+    text version is inserted instead.
 
 ## Usage Examples
 
